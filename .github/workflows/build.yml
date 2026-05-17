@@ -1,0 +1,49 @@
+name: Build submission image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      team_id:
+        description: Team ID
+        required: true
+        default: team1317
+      version:
+        description: Submission version (positive integer)
+        required: true
+        default: "4"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEAM_ID: ${{ github.event.inputs.team_id || 'team1317' }}
+      VERSION: ${{ github.event.inputs.version || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show runner docker version
+        run: docker version
+
+      - name: Build + export image
+        working-directory: submission_20260517_v4
+        run: |
+          chmod +x build_and_export.sh verify_submission.sh
+          ./build_and_export.sh --skip-verify "$TEAM_ID" "$VERSION"
+
+      - name: Final checks
+        working-directory: submission_20260517_v4
+        run: |
+          ARCHIVE="${TEAM_ID}_v${VERSION}.tar.gz"
+          ls -lh "$ARCHIVE"
+          sha256sum "$ARCHIVE"
+
+      - name: Upload submission artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.TEAM_ID }}_v${{ env.VERSION }}
+          path: submission_20260517_v4/${{ env.TEAM_ID }}_v${{ env.VERSION }}.tar.gz
+          if-no-files-found: error
+          retention-days: 14
